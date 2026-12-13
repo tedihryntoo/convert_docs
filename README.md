@@ -1,20 +1,24 @@
-# TediPDF — Converter Docs
+# Tedi Converter
 
-Template frontend untuk website pengelolaan dan konversi dokumen PDF.
+Aplikasi web konversi dokumen berbasis HTML dan Vercel Serverless Functions.
 
-## Teknologi
-- HTML5
-- CSS3
-- JavaScript vanilla
+## Konversi aktif
+- Word (DOC, DOCX, ODT, RTF, TXT) ke PDF
+- PowerPoint (PPT, PPTX, ODP) ke PDF
+- Excel (XLS, XLSX, ODS, CSV) ke PDF
 
-## Menjalankan lokal
-Buka `index.html` melalui browser.
+Konversi PDF ke Word/Excel/PowerPoint, gambar, dan HTML ditandai Segera hadir karena memerlukan mesin konversi tambahan. Tombolnya tidak diaktifkan sebelum backend tersedia.
 
-## Fitur antarmuka
-- Responsive layout untuk desktop dan mobile
-- Kartu alat PDF
-- Pencarian dan filter kategori
-- Modal pemilihan file dan drag-and-drop
+## Deploy ke Vercel
+Atur Environment Variables berikut pada Project Settings:
+- `GOTENBERG_URL`: URL dasar server Gotenberg, misalnya `https://convert.domainanda.id`
+- `GOTENBERG_USERNAME`: username Basic Auth Caddy jika digunakan
+- `GOTENBERG_PASSWORD`: password Basic Auth Caddy jika digunakan
 
-## Catatan
-Fitur konversi, autentikasi, dan premium masih berupa UI demo. Hubungkan ke backend/API konversi sebelum digunakan secara produksi.
+Setelah menambahkan atau mengubah environment variables, lakukan redeploy.
+
+## Keamanan
+Kredensial Gotenberg hanya digunakan di server-side function dan tidak dikirim ke browser. Jangan menaruh username/password di `index.html`.
+
+## API
+Frontend mengirim multipart/form-data ke `/api/convert` dengan header `x-converter-tool`. API meneruskan stream ke endpoint Gotenberg `/forms/libreoffice/convert`.

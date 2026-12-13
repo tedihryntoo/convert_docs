@@ -153,21 +153,40 @@ function draw(){grid.innerHTML=T.filter(function(t){return cur==="all"||t[1]===c
  [].forEach.call(chips.children,function(b){b.setAttribute("aria-pressed",b.dataset.c===cur)})}
 CATS.forEach(function(c){var b=document.createElement("button");b.className="chip";b.textContent=c[1];b.dataset.c=c[0];b.onclick=function(){cur=c[0];draw()};chips.appendChild(b)});
 draw();
-var L=document.getElementById("files"),M=document.getElementById("msg"),fi=document.getElementById("fi"),last=null;
-function open(id){var t=T.filter(function(x){return x[0]===id})[0];if(!t)return;last=document.activeElement;document.getElementById("dt").textContent=t[4];document.getElementById("dd").textContent=t[5];L.innerHTML="";M.textContent="";fi.value="";ov.classList.add("on");document.getElementById("close").focus()}
+var L=document.getElementById("files"),M=document.getElementById("msg"),fi=document.getElementById("fi"),last=null,selectedFiles=[];
+function open(id){var t=T.filter(function(x){return x[0]===id})[0];if(!t)return;last=document.activeElement;document.getElementById("dt").textContent=t[4];document.getElementById("dd").textContent=t[5];L.innerHTML="";M.textContent="";fi.value="";selectedFiles=[];ov.classList.add("on");document.getElementById("close").focus()}
 function shut(){ov.classList.remove("on");if(last)last.focus()}
 document.addEventListener("click",function(e){var o=e.target.closest("[data-open]"),f=e.target.closest("[data-filter]");
  if(o)open(o.dataset.open);
  if(f){cur=f.dataset.filter;draw();grid.scrollIntoView({behavior:"smooth"})}
- if(e.target.closest("[data-login]")){open("merge");document.getElementById("dt").textContent="Masuk atau daftar";document.getElementById("dd").textContent="Akun belum tersedia di versi demo ini."}
+ if(e.target.closest("[data-login]")){open("merge");document.getElementById("dt").textContent="Masuk atau daftar";document.getElementById("dd").textContent="Akun belum tersedia di versi ini."}
  if(e.target===ov||e.target.id==="close")shut()});
 document.addEventListener("keydown",function(e){if(e.key==="Escape"&&ov.classList.contains("on"))shut()});
-function show(fs){L.innerHTML=[].map.call(fs,function(f){return"<li>"+esc(f.name)+" ("+Math.max(1,Math.round(f.size/1024))+" KB)</li>"}).join("")}
+function show(fs){selectedFiles=Array.from(fs||[]);L.innerHTML=selectedFiles.map(function(f){return"<li>"+esc(f.name)+" ("+Math.max(1,Math.round(f.size/1024))+" KB)</li>"}).join("");M.textContent=selectedFiles.length?selectedFiles.length+" file dipilih.":""}
 fi.onchange=function(){show(fi.files)};
 var dr=document.getElementById("drop");
 dr.ondragover=function(e){e.preventDefault();dr.classList.add("over")};dr.ondragleave=function(){dr.classList.remove("over")};
 dr.ondrop=function(e){e.preventDefault();dr.classList.remove("over");show(e.dataTransfer.files)};
-document.getElementById("go").onclick=function(){M.textContent=L.children.length?"Antarmuka ini baru demo. Sambungkan ke mesin konversi tedi-converter agar file benar-benar diproses.":"Pilih minimal satu file terlebih dahulu."};
-</script>
+document.getElementById("go").onclick=async function(){
+ if(!selectedFiles.length){M.textContent="Pilih minimal satu file terlebih dahulu.";return}
+ var tool=T.filter(function(x){return x[0]===document.getElementById("dt").textContent || x[4]===document.getElementById("dt").textContent})[0];
+ var title=document.getElementById("dt").textContent;
+ var id=tool?tool[0]:"";
+ if(["word2pdf","ppt2pdf","xls2pdf"].indexOf(id)===-1){M.textContent="Fitur ini belum diaktifkan. Saat ini konversi Word, PowerPoint, dan Excel ke PDF sudah disiapkan.";return}
+ var allowed={word2pdf:[".doc",".docx",".odt",".rtf",".txt"],ppt2pdf:[".ppt",".pptx",".odp"],xls2pdf:[".xls",".xlsx",".ods",".csv"]}[id];
+ var invalid=selectedFiles.filter(function(f){return !allowed.some(function(ext){return f.name.toLowerCase().endsWith(ext)})});
+ if(invalid.length){M.textContent="Format file tidak sesuai untuk alat ini. Format yang didukung: "+allowed.join(", ");return}
+ var data=new FormData();selectedFiles.forEach(function(f){data.append("files",f,f.name)});
+ var button=this;button.disabled=true;button.textContent="Memproses...";M.textContent="Mengunggah dan mengonversi file. Mohon tunggu.";
+ try{
+  var response=await fetch("/api/convert",{method:"POST",body:data});
+  if(!response.ok){var msg="Konversi gagal (HTTP "+response.status+").";try{var err=await response.json();if(err.error)msg=err.error}catch(e){}throw new Error(msg)}
+  var blob=await response.blob();if(!blob.size)throw new Error("Server mengembalikan file kosong.");
+  var url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;
+  var name=selectedFiles[0].name.replace(/\\.[^.]+$/,"")+".pdf";a.download=name;document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(url);
+  M.textContent="Berhasil! File PDF sudah diunduh.";
+ }catch(err){M.textContent=err.message||"Terjadi kesalahan saat memproses file."}
+ finally{button.disabled=false;button.textContent="Proses file"}
+};</script>
 </body>
 </html>

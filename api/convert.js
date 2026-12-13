@@ -21,6 +21,13 @@ module.exports = (req, res) => {
   const headers = { "content-type": req.headers["content-type"] };
   if (req.headers["content-length"]) headers["content-length"] = req.headers["content-length"];
 
+  // Optional Caddy HTTP Basic Auth; credentials stay server-side in Vercel env vars.
+  const username = process.env.GOTENBERG_USERNAME;
+  const password = process.env.GOTENBERG_PASSWORD;
+  if (username && password) {
+    headers.authorization = "Basic " + Buffer.from(username + ":" + password).toString("base64");
+  }
+
   const upstream = transport.request(target, { method: "POST", headers }, (upstreamRes) => {
     const status = upstreamRes.statusCode || 502;
     const contentType = upstreamRes.headers["content-type"] || "";

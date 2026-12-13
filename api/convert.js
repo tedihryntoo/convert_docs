@@ -22,18 +22,38 @@ module.exports = (req, res) => {
   if (req.headers["content-length"]) headers["content-length"] = req.headers["content-length"];
 
   const upstream = transport.request(target, { method: "POST", headers }, (upstreamRes) => {
-    res.statusCode = upstreamRes.statusCode || 502;
-    const contentType = upstreamRes.headers["content-type"];
-    const disposition = upstreamRes.headers["content-disposition"];
+    const status = upstreamRes.statusCode || 502;
+    const contentType = upstreamRes.headers["content-type"] || "";
+
+    if (status < 200 || status >= 300) {
+      let body = "";
+      upstreamRes.setEncoding("utf8");
+      upstreamRes.on("data", chunk => { body += chunk; });
+      upstreamRes.on("end", () => {
+        console.error("Gotenberg response:", status, contentType, body.slice(0, 1500));
+        res.status(status).json({
+          error: "Server konversi menolak permintaan (HTTP " + status + ").",
+          source: "Gotenberg",
+          detail: body.slice(0, 1000) || "Server tidak memberikan detail."
+        });
+      });
+      return;
+    }
+
+    res.statusCode = status;
     if (contentType) res.setHeader("Content-Type", contentType);
+    const disposition = upstreamRes.headers["content-disposition"];
     if (disposition) res.setHeader("Content-Disposition", disposition);
     upstreamRes.pipe(res);
   });
 
   upstream.on("error", (err) => {
+    console.error("Gotenberg connection error:", err);
     if (!res.headersSent) res.status(502).json({ error: "Tidak dapat terhubung ke server konversi.", detail: err.message });
     else res.destroy(err);
   });
 
   req.pipe(upstream);
 };
+
+module.exports.config = { api: { bodyParser: false } };
